@@ -1,0 +1,109 @@
+
+<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="initial-scale=1.0, user-scalable=no, width=device-width">
+    <title>智能行程: 上海 -> 北京</title>
+    <style>
+        html, body, #container { width: 100%; height: 100%; margin: 0; font-family: 'Segoe UI', sans-serif; }
+        #panel {
+            position: fixed; top: 10px; right: 10px; width: 300px; max-height: 85%;
+            background: #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.15); border-radius: 8px;
+            overflow-y: auto; z-index: 999; display: flex; flex-direction: column;
+        }
+        #weather-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white; padding: 15px; border-radius: 8px 8px 0 0;
+        }
+        .temp { font-size: 32px; font-weight: bold; }
+        .weather-info { font-size: 14px; opacity: 0.9; }
+        #ai-suggestion {
+            background: #fff3cd; color: #856404; padding: 10px 15px;
+            border-bottom: 1px solid #eee; font-size: 13px; display: none;
+        }
+        #route-results { flex: 1; overflow-y: auto; }
+        #status-bar {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            background: rgba(0,0,0,0.7); color: white; padding: 5px 10px; font-size: 12px; z-index: 1000;
+        }
+    </style>
+    <script type="text/javascript">
+        window._AMapSecurityConfig = { securityJsCode: 'a0d71147b9b822c27961d00462783e58' }
+    </script>
+    <script type="text/javascript" src="https://webapi.amap.com/maps?v=2.0&key=37e27f51363fd906cd2b68c4a1fbd96a&plugin=AMap.Driving,AMap.Transfer,AMap.Weather,AMap.Geolocation,AMap.LineSearch,AMap.CitySearch"></script>
+</head>
+<body>
+<div id="container"></div>
+<div id="panel">
+    <div id="weather-card">
+        <div>📍 目的地：北京</div>
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-top:5px;">
+            <span class="temp" id="w-temp">--°</span>
+            <div class="weather-info"><div id="w-weather">查询中...</div><div id="w-wind">--</div></div>
+        </div>
+    </div>
+    <div id="ai-suggestion">💡 分析中...</div>
+    <div id="route-results"></div>
+</div>
+<div id="status-bar">地图初始化...</div>
+<script type="text/javascript">
+    var map = new AMap.Map("container", { resizeEnable: true, zoom: 11 });
+    function logInfo(msg) { document.getElementById('status-bar').innerText = msg; console.log(msg); }
+
+    
+    var geolocation = new AMap.Geolocation({ enableHighAccuracy: true, timeout: 5000, position: 'RB', zoomToAccuracy: true });
+    map.addControl(geolocation);
+    geolocation.getCurrentPosition(function(status, result){
+        if(status=='complete') logInfo('✅ 定位成功: ' + result.formattedAddress);
+        else {
+            var citySearch = new AMap.CitySearch();
+            citySearch.getLocalCity(function(status, result) { if(status==='complete') logInfo('⚠️ IP定位城市: ' + result.city); });
+        }
+    });
+
+    
+    var weather = new AMap.Weather();
+    weather.getLive('北京', function(err, data) {
+        if (!err) {
+            document.getElementById('w-temp').innerText = data.temperature + "°";
+            document.getElementById('w-weather').innerText = data.weather;
+            document.getElementById('w-wind').innerText = data.windDirection + "风 " + data.windPower + "级";
+            generateAdvice(data);
+        }
+    });
+
+    
+    function generateAdvice(wData) {
+        var tips = [];
+        var h = new Date().getHours();
+        if (wData.weather.includes('雨')) tips.push("🌧️ 目的地有雨，记得带伞。");
+        if (wData.temperature > 30) tips.push("☀️ 气温高，注意防晒。");
+        if (wData.temperature < 10) tips.push("🧥 气温低，多穿衣服。");
+        if (h >= 22 || h <= 5) tips.push("🌙 深夜出行，请注意公交可能停运。");
+
+        if (tips.length > 0) {
+            var div = document.getElementById('ai-suggestion');
+            div.style.display = 'block';
+            div.innerHTML = '💡 <b>出行小贴士：</b><br>' + tips.join('<br>');
+        }
+    }
+
+    function checkBusStatus() {
+        var h = new Date().getHours();
+        if (h >= 22) generateAdvice({weather:"", temperature:20}); 
+    }
+
+    
+    
+            var drivingOption = { map: map, panel: "route-results" };
+            var driving = new AMap.Driving(drivingOption);
+            driving.search([{keyword: '上海'}, {keyword: '北京'}], function(status, result) {
+                if(status==='complete') { logInfo('✅ 驾车路线规划完成'); }
+                else { logInfo('❌ 驾车规划失败'); }
+            });
+            
+</script>
+</body>
+</html>
+        
